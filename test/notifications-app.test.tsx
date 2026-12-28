@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+
+import type { RequestId } from "@earendil-works/pi-roam/v1";
+import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
+import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
+import { homePath } from "@earendil-works/pi-roam/v1/web";
+import { waitFor } from "@testing-library/dom";
+
+import { QuestionNotificationsAppView } from "../notifications-app.tsx";
+import { inboxPath } from "../routes.ts";
+import { WORKER_PATH, WORKER_SCOPE } from "../worker-script.ts";
+
+const ENDPOINT = "https://push.example.test/browser";
+
+type BrowserMock = {
+  unsubscribeCalls: number;
+  registerCall?: { readonly path: string; readonly scope: string };
+  subscribeOptions?: PushSubscriptionOptions;
+};
+
+function mockBrowser(permission: NotificationPermission): BrowserMock {
+  const mock: BrowserMock = { unsubscribeCalls: 0 };
+  const browserSubscription = {
+    endpoint: ENDPOINT,
+    toJSON: () => ({
+      endpoint: ENDPOINT,
+      expirationTime: null,
+      keys: {
+        auth: base64Url(new Uint8Array(16).fill(1)),
+        p256dh: publicKey(),
+      },
+    }),
+    unsubscribe: async () => {
+      mock.unsubscribeCalls += 1;
+      return true;
+    },
+  } as unknown as PushSubscription;
+  const registration = {
+    pushManager: {
+      getSubscription: async () => null,
+      subscribe: async (options: PushSubscriptionOptions) => {
+        mock.subscribeOptions = options;
+        return browserSubscription;
+      },
+    },
+  } as unknown as ServiceWorkerRegistration;
+  Object.defineProperty(window, "isSecureContext", {
+    configurable: true,
+    value: true,
+  });
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: {
+      register: async (path: string, options: { scope: string }) => {
+        mock.registerCall = { path, scope: options.scope };
+        return registration;
+      },
+    },
+  });
+  Object.defineProperty(window, "PushManager", {
+    configurable: true,
+    value: {},
+  });
+  Object.defineProperty(window, "Notification", {
+    configurable: true,
+    value: { requestPermission: async () => permission },
+  });
+  return mock;
+}
+
+function publicKey(): string {
+  const bytes = new Uint8Array(65);
+  bytes[0] = 4;
+  bytes.fill(3, 1);
+  return base64Url(bytes);
+}
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function applicationServerKey(options: PushSubscriptionOptions): Uint8Array {
+  const key = options.applicationServerKey;
+  assert.ok(key !== null && key !== undefined);
+  if (key instanceof ArrayBuffer) {
+    return new Uint8Array(key);
+  }
+  const view = key as ArrayBufferView;
+  return new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+}
+
+it("builds the complete Coding Inbox address", () => {
+  const request = "request/one" as RequestId;
+  assert.equal(inboxPath(request), homePath(["~inbox", request], CodingApp));
+  assert.equal(inboxPath(), homePath(["~inbox"], CodingApp));
+});
+
+it("enables and disables this browser through the real server contract", async () => {
+  const page = await componentPage({ as: "owner" });
+  const browser = mockBrowser("granted");
+  page.render(<QuestionNotificationsAppView />);
+  const input = await page.screen.findByLabelText("Contact email");
+  await page.user.type(input, "owner@example.test");
+  await page.user.click(
+    await page.screen.findByRole("button", { name: "Enable on this device" }),
+  );
+  await page.screen.findByText("Notifications are enabled on this device.");
+
+  assert.deepEqual(browser.registerCall, {
+    path: WORKER_PATH,
+    scope: WORKER_SCOPE,
+  });
+  assert.ok(browser.subscribeOptions);
+  assert.equal(browser.subscribeOptions.userVisibleOnly, true);
+  const key = applicationServerKey(browser.subscribeOptions);
+  assert.equal(key.length, 65);
+  assert.equal(key[0], 4);
+  assert.deepEqual(
+    page.calls.log.map((call) => call.method),
+    ["configure", "subscribe"],
+  );
+
+  await page.user.click(
+    await page.screen.findByRole("button", { name: "Disable on this device" }),
+  );
+  await page.screen.findByText(
+    "A push key is configured. Enable this browser to receive question alerts.",
+  );
+  await waitFor(() => assert.equal(browser.unsubscribeCalls, 1));
+  assert.equal(page.calls.log.at(-1)?.method, "unsubscribe");
+});
+
+it("does not configure a key when notification permission is denied", async () => {
+  const page = await componentPage({ as: "owner" });
+  mockBrowser("denied");
+  page.render(<QuestionNotificationsAppView />);
+  const input = await page.screen.findByLabelText("Contact email");
+  await page.user.type(input, "owner@example.test");
+  await page.user.click(
+    await page.screen.findByRole("button", { name: "Enable on this device" }),
+  );
+  await page.screen.findByText(/Notification permission was not granted/);
+  assert.deepEqual(page.calls.log, []);
+});

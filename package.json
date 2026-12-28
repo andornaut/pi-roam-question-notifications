@@ -1,0 +1,91 @@
+{
+  "name": "@andornaut/pi-roam-question-notifications",
+  "version": "0.1.0",
+  "description": "Pi Roam plugin that sends standard Web Push alerts when a question is waiting in your Inbox.",
+  "license": "MIT",
+  "author": "andornaut",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andornaut/pi-roam-question-notifications.git"
+  },
+  "bugs": {
+    "url": "https://github.com/andornaut/pi-roam-question-notifications/issues"
+  },
+  "homepage": "https://github.com/andornaut/pi-roam-question-notifications#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-roam",
+    "pi-roam-plugin",
+    "notifications",
+    "web-push"
+  ],
+  "type": "module",
+  "exports": {
+    "./contract": "./contract.ts"
+  },
+  "files": [
+    "*.ts",
+    "*.tsx",
+    "plugin.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-roam": "^1.12.0"
+  },
+  "dependencies": {
+    "web-push": "4.0.0"
+  },
+  "chord": {
+    "external": [
+      "web-push"
+    ]
+  },
+  "devDependencies": {
+    "@earendil-works/pi-roam": "1.12.0",
+    "@eslint/compat": "^2.1.1",
+    "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/user-event": "14.6.15",
+    "@types/node": "26.6.12",
+    "@types/web-push": "3.6.4",
+    "eslint": "^10.17.0",
+    "eslint-plugin-import-x": "4.20.4",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-simple-import-sort": "^14",
+    "eslint-plugin-sort-destructure-keys": "^3",
+    "globals": "^17.15.1",
+    "husky": "9.1.7",
+    "jsdom": "31.3.0",
+    "lint-staged": "17.7.1",
+    "prettier": "3.10.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-7": "npm:typescript@7.1.2",
+    "typescript-eslint": "^8.77.0"
+  },
+  "overrides": {
+    "semver": "7.8.6",
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    }
+  },
+  "scripts": {
+    "format": "prettier --write . && eslint --fix .",
+    "lint": "prettier --check . && eslint --max-warnings 0 .",
+    "check": "node node_modules/typescript-7/bin/tsc -p . && npm run lint && pi-roam plugin check .",
+    "test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\"",
+    "test:page": "node --disable-warning=ExperimentalWarning --import ./test/os-user.ts test/page.ts",
+    "prepare": "husky"
+  }
+}

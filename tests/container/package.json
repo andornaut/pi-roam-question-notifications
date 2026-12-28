@@ -1,0 +1,16 @@
+{
+  "name": "project-check-tools",
+  "private": true,
+  "scripts": {
+    "lint:markdown": "cd \"$INIT_CWD\" && markdownlint-cli2"
+  },
+  "dependencies": {
+    "markdownlint-cli2": "0.24.2"
+  },
+  "overrides": {
+    "markdownlint-cli2@0.24.2": {
+      "markdownlint": "0.42.1",
+      "katex": "0.19.1"
+    }
+  }
+}
