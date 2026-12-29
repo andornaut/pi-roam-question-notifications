@@ -5,6 +5,10 @@ import { INBOX_PATH } from "./routes.ts";
 export const WORKER_PATH = questionNotificationsPlugin.route("sw.js");
 export const WORKER_SCOPE = questionNotificationsPlugin.route("");
 
+// Chrome on Android generates a large monogram when icon is missing, regardless of badge.
+export const TRANSPARENT_ICON =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
+
 export async function workerRegistrationPath(source: string): Promise<string> {
   const bytes = new TextEncoder().encode(source);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -29,6 +33,7 @@ self.addEventListener("push", (event) => {
   const tag = typeof data.tag === "string" ? data.tag.slice(0, 100) : "pi-roam-question";
   event.waitUntil(self.registration.showNotification(title, {
     body,
+    icon: ${JSON.stringify(TRANSPARENT_ICON)},
     tag,
     data: { url },
   }));

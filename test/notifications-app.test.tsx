@@ -15,6 +15,7 @@ import {
 import { inboxPath } from "../routes.ts";
 import {
   SERVICE_WORKER_SOURCE,
+  TRANSPARENT_ICON,
   WORKER_SCOPE,
   workerRegistrationPath,
 } from "../worker-script.ts";
@@ -130,6 +131,17 @@ it("builds the complete Coding Inbox address", () => {
   const request = "request/one" as RequestId;
   assert.equal(inboxPath(request), homePath(["~inbox", request], CodingApp));
   assert.equal(inboxPath(), homePath(["~inbox"], CodingApp));
+});
+
+it("decodes the notification icon as one transparent pixel", async () => {
+  const icon = new Image();
+  icon.src = TRANSPARENT_ICON;
+  await icon.decode();
+  assert.equal(icon.naturalWidth, 1);
+  assert.equal(icon.naturalHeight, 1);
+  const context = document.createElement("canvas").getContext("2d")!;
+  context.drawImage(icon, 0, 0);
+  assert.equal(context.getImageData(0, 0, 1, 1).data[3], 0);
 });
 
 it("registers the same panel in personal settings", async () => {

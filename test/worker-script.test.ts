@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 
 import {
   SERVICE_WORKER_SOURCE,
+  TRANSPARENT_ICON,
   WORKER_PATH,
   workerRegistrationPath,
 } from "../worker-script.ts";
@@ -98,8 +99,13 @@ describe("question notification worker", () => {
     });
     assert.equal(context.shown.length, 1);
     assert.equal(context.shown[0][0], "Pi Roam question");
-    assert.equal(context.shown[0][1].data.url, REQUEST_INBOX);
-    assert.equal(context.shown[0][1].tag, "request-1");
+    const options = context.shown[0][1];
+    assert.equal(options.data.url, REQUEST_INBOX);
+    assert.equal(options.tag, "request-1");
+    assert.equal(options.icon, TRANSPARENT_ICON);
+    assert.match(options.icon, /^data:image\/png;base64,/);
+    assert.equal(options.badge, undefined);
+    assert.equal(options.image, undefined);
   });
 
   it("uses a generic notification when the payload is malformed", async () => {
