@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 
 import {
   SERVICE_WORKER_SOURCE,
+  WORKER_PATH,
   workerRegistrationPath,
 } from "../worker-script.ts";
 
@@ -73,7 +75,10 @@ function clickEvent(data?: any) {
 describe("question notification worker", () => {
   it("changes the registration URL only when the script changes", async () => {
     const path = await workerRegistrationPath(SERVICE_WORKER_SOURCE);
-    assert.equal(await workerRegistrationPath(SERVICE_WORKER_SOURCE), path);
+    const hash = createHash("sha256")
+      .update(SERVICE_WORKER_SOURCE)
+      .digest("hex");
+    assert.equal(path, `${WORKER_PATH}?v=${hash}`);
     const changed = `${SERVICE_WORKER_SOURCE}\n`;
     assert.notEqual(await workerRegistrationPath(changed), path);
   });

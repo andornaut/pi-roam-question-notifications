@@ -15,8 +15,8 @@ import {
 import { inboxPath } from "../routes.ts";
 import {
   SERVICE_WORKER_SOURCE,
-  WORKER_PATH,
   WORKER_SCOPE,
+  workerRegistrationPath,
 } from "../worker-script.ts";
 
 const ENDPOINT = "https://push.example.test/browser";
@@ -92,12 +92,8 @@ function mockBrowser(
 }
 
 async function assertWorkerRegistration(browser: BrowserMock) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(SERVICE_WORKER_SOURCE),
-  );
   assert.deepEqual(browser.registerCall, {
-    path: `${WORKER_PATH}?v=${Buffer.from(digest).toString("hex")}`,
+    path: await workerRegistrationPath(SERVICE_WORKER_SOURCE),
     scope: WORKER_SCOPE,
   });
 }
