@@ -1,7 +1,7 @@
 ---
 id: question-0004
 title: Version the notification worker by content
-status: approved
+status: done
 approved: Andornaut request to fix stale Android worker
 ---
 
@@ -11,16 +11,17 @@ Register a content-versioned worker URL without changing the dedicated scope, su
 
 ## Decisions
 
-None yet.
+Derive the script URL query from the SHA-256 digest of the worker source. Register it on the existing scope when the settings panel opens. Leave the server route and subscription unchanged.
 
 ## References
 
-None yet.
+- [Service worker registration](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register)
+- Implementation `68e0c45`, test correction `83c48ae`.
 
 ## Verification
 
-<!-- Describe the checks and expected results. -->
+`CHECK_MEMORY=4G make check` passed on the tree at `83c48ae`: 23 unit tests, 5 Chromium tests, static checks and package dry run. The versioned HTTPS URL returned the expected script byte for byte.
 
 ## Outcome
 
-<!-- Record exact-revision results and evidence when available. -->
+The settings panel registers a new URL when worker content changes. Verify the active script URL and notification tap on Android after reopening the panel.
