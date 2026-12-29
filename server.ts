@@ -1,4 +1,7 @@
 // Server wiring for per-person settings, encrypted storage, Inbox watchers and the Push API worker.
+import { readFile } from "node:fs/promises";
+
+import { pluginFile } from "@earendil-works/chord/plugins";
 import {
   allow,
   constant,
@@ -23,6 +26,8 @@ import { openTarget } from "./routes.ts";
 import { serveQuestionNotificationStore } from "./store.ts";
 import { serveQuestionNotificationWatchers } from "./watcher.ts";
 import {
+  BADGE_ASSET,
+  BADGE_PATH,
   OPEN_PATH,
   SERVICE_WORKER_SOURCE,
   WORKER_PATH,
@@ -43,6 +48,19 @@ export default defineFacet((host, self) => {
   const bytes = new TextEncoder().encode(SERVICE_WORKER_SOURCE);
   self.contribute(Http, {
     routes: {
+      [`GET ${BADGE_PATH}`]: {
+        public: true,
+        handler: async () => {
+          const bytes = await readFile(pluginFile(BADGE_ASSET));
+          return {
+            kind: "bytes",
+            mime: "image/png",
+            size: bytes.length,
+            read: async (offset, length) =>
+              bytes.subarray(offset, offset + length),
+          };
+        },
+      },
       [`GET ${OPEN_PATH}`]: {
         public: true,
         handler: async (request) => {

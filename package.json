@@ -30,6 +30,7 @@
     "*.ts",
     "*.tsx",
     "plugin.json",
+    "notification-badge.png",
     "README.md",
     "LICENSE"
   ],

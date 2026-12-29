@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 
-import { SERVICE_WORKER_SOURCE, WORKER_SCOPE } from "../worker-script.ts";
+import {
+  BADGE_PATH,
+  NOTIFICATION_ICON_PATH,
+  SERVICE_WORKER_SOURCE,
+  WORKER_SCOPE,
+} from "../worker-script.ts";
 
 const ORIGIN = "https://pi.example.test";
 const REQUEST_INBOX = "/-/~inbox/request-1?app=pi.coding.app";
@@ -28,6 +33,7 @@ function worker(clients: any[] = []) {
   const listeners = new Map<string, Listener>();
   const shown: any[] = [];
   const opened: string[] = [];
+  const lifecycle: string[] = [];
   const self = {
     location: { origin: "https://pi.example.test" },
     registration: {
@@ -35,7 +41,13 @@ function worker(clients: any[] = []) {
         shown.push(args);
       },
     },
+    skipWaiting: async () => {
+      lifecycle.push("skipWaiting");
+    },
     clients: {
+      claim: async () => {
+        lifecycle.push("claim");
+      },
       matchAll: async () => clients,
       openWindow: async (url: string) => {
         opened.push(url);
@@ -46,7 +58,7 @@ function worker(clients: any[] = []) {
     },
   };
   runInNewContext(SERVICE_WORKER_SOURCE, { self, URL });
-  return { listeners, shown, opened };
+  return { listeners, shown, opened, lifecycle };
 }
 
 async function dispatch(listener: Listener, event: any) {
@@ -59,6 +71,13 @@ async function dispatch(listener: Listener, event: any) {
 }
 
 describe("question notification worker", () => {
+  it("activates an updated worker without waiting", async () => {
+    const context = worker();
+    await dispatch(context.listeners.get("install")!, {});
+    await dispatch(context.listeners.get("activate")!, {});
+    assert.deepEqual(context.lifecycle, ["skipWaiting", "claim"]);
+  });
+
   it("shows the encrypted payload as a notification", async () => {
     const context = worker();
     const push = context.listeners.get("push")!;
@@ -79,6 +98,8 @@ describe("question notification worker", () => {
       "/-/~inbox/request-1?app=pi.coding.app",
     );
     assert.equal(context.shown[0][1].tag, "request-1");
+    assert.equal(context.shown[0][1].icon, NOTIFICATION_ICON_PATH);
+    assert.equal(context.shown[0][1].badge, BADGE_PATH);
   });
 
   it("uses a generic notification when the payload is malformed", async () => {

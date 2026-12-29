@@ -18,13 +18,27 @@ import { WORKER_PATH, WORKER_SCOPE } from "../worker-script.ts";
 const ENDPOINT = "https://push.example.test/browser";
 
 type BrowserMock = {
+  getSubscriptionCalls: number;
   unsubscribeCalls: number;
+  updateCalls: number;
   registerCall?: { readonly path: string; readonly scope: string };
   subscribeOptions?: PushSubscriptionOptions;
 };
 
-function mockBrowser(permission: NotificationPermission): BrowserMock {
-  const mock: BrowserMock = { unsubscribeCalls: 0 };
+type BrowserOptions = {
+  readonly existingSubscription?: boolean;
+  readonly updateFails?: boolean;
+};
+
+function mockBrowser(
+  permission: NotificationPermission,
+  options: BrowserOptions = {},
+): BrowserMock {
+  const mock: BrowserMock = {
+    getSubscriptionCalls: 0,
+    unsubscribeCalls: 0,
+    updateCalls: 0,
+  };
   const browserSubscription = {
     endpoint: ENDPOINT,
     toJSON: () => ({
@@ -42,11 +56,20 @@ function mockBrowser(permission: NotificationPermission): BrowserMock {
   } as unknown as PushSubscription;
   const registration = {
     pushManager: {
-      getSubscription: async () => null,
+      getSubscription: async () => {
+        mock.getSubscriptionCalls += 1;
+        return options.existingSubscription ? browserSubscription : null;
+      },
       subscribe: async (options: PushSubscriptionOptions) => {
         mock.subscribeOptions = options;
         return browserSubscription;
       },
+    },
+    update: async () => {
+      mock.updateCalls += 1;
+      if (options.updateFails) {
+        throw new Error("worker update failed");
+      }
     },
   } as unknown as ServiceWorkerRegistration;
   Object.defineProperty(window, "isSecureContext", {
@@ -162,6 +185,24 @@ it("enables and disables this browser through the real server contract", async (
   );
   await waitFor(() => assert.equal(browser.unsubscribeCalls, 1));
   assert.equal(page.calls.log.at(-1)?.method, "unsubscribe");
+});
+
+it("keeps an existing subscription when a worker update check fails", async () => {
+  const page = await componentPage({ as: "owner" });
+  const browser = mockBrowser("granted", {
+    existingSubscription: true,
+    updateFails: true,
+  });
+  page.render(<QuestionNotificationsAppView />);
+  await page.screen.findByRole("heading", { name: "Question notifications" });
+  await page.screen.findByRole("button", { name: "Remove setup" });
+  await waitFor(() => {
+    assert.ok(browser.updateCalls > 0);
+    assert.ok(browser.getSubscriptionCalls > 0);
+  });
+  assert.equal(browser.unsubscribeCalls, 0);
+  assert.equal(page.screen.queryByText(/worker update failed/), null);
+  assert.ok(await page.screen.findByLabelText("Contact email"));
 });
 
 it("does not configure a key when notification permission is denied", async () => {

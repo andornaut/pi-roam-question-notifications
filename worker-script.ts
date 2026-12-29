@@ -5,9 +5,22 @@ import { INBOX_PATH } from "./routes.ts";
 export const WORKER_PATH = questionNotificationsPlugin.route("sw.js");
 export const WORKER_SCOPE = questionNotificationsPlugin.route("");
 export const OPEN_PATH = questionNotificationsPlugin.route("open");
+export const NOTIFICATION_ICON_PATH = "/icons/icon-192.png";
+export const BADGE_ASSET = "notification-badge.png";
+export const BADGE_PATH = questionNotificationsPlugin.route(BADGE_ASSET);
 
 export const SERVICE_WORKER_SOURCE = `const INBOX_URL = ${JSON.stringify(INBOX_PATH)};
 const OPEN_URL = ${JSON.stringify(OPEN_PATH)};
+const ICON_URL = ${JSON.stringify(NOTIFICATION_ICON_PATH)};
+const BADGE_URL = ${JSON.stringify(BADGE_PATH)};
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
 
 self.addEventListener("push", (event) => {
   let data = {};
@@ -22,6 +35,8 @@ self.addEventListener("push", (event) => {
   const tag = typeof data.tag === "string" ? data.tag.slice(0, 100) : "pi-roam-question";
   event.waitUntil(self.registration.showNotification(title, {
     body,
+    icon: ICON_URL,
+    badge: BADGE_URL,
     tag,
     data: { url },
   }));
