@@ -4,8 +4,10 @@ import { INBOX_PATH } from "./routes.ts";
 
 export const WORKER_PATH = questionNotificationsPlugin.route("sw.js");
 export const WORKER_SCOPE = questionNotificationsPlugin.route("");
+export const OPEN_PATH = questionNotificationsPlugin.route("open");
 
 export const SERVICE_WORKER_SOURCE = `const INBOX_URL = ${JSON.stringify(INBOX_PATH)};
+const OPEN_URL = ${JSON.stringify(OPEN_PATH)};
 
 self.addEventListener("push", (event) => {
   let data = {};
@@ -27,16 +29,37 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const data = event.notification.data || {};
-  const target = new URL(typeof data.url === "string" ? data.url : INBOX_URL, self.location.origin);
-  if (target.origin !== self.location.origin) return;
-  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
-    for (const client of windows) {
-      if (new URL(client.url).origin !== target.origin) continue;
-      if (client.url === target.href) return client.focus();
-      return client.navigate(target.href).then(() => client.focus());
+  event.waitUntil((async () => {
+    const data = event.notification.data || {};
+    let target;
+    try {
+      target = new URL(typeof data.url === "string" ? data.url : INBOX_URL, self.location.origin);
+    } catch {
+      return;
     }
-    return self.clients.openWindow(target.href);
-  }));
+    if (target.origin !== self.location.origin) return;
+    const open = new URL(OPEN_URL, self.location.origin);
+    open.searchParams.set("to", target.pathname + target.search + target.hash);
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      let url;
+      try {
+        url = new URL(client.url);
+      } catch {
+        continue;
+      }
+      if (url.origin !== target.origin) continue;
+      if (url.href === target.href) {
+        try {
+          return await client.focus();
+        } catch {}
+      }
+      try {
+        const navigated = await client.navigate(open.href);
+        if (navigated) return await navigated.focus();
+      } catch {}
+    }
+    return self.clients.openWindow(open.href);
+  })());
 });
 `;

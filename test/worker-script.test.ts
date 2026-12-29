@@ -2,7 +2,25 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 
-import { SERVICE_WORKER_SOURCE } from "../worker-script.ts";
+import { SERVICE_WORKER_SOURCE, WORKER_SCOPE } from "../worker-script.ts";
+
+const ORIGIN = "https://pi.example.test";
+const REQUEST_INBOX = "/-/~inbox/request-1?app=pi.coding.app";
+
+function assertInboxUrl(value: string, target = REQUEST_INBOX) {
+  const opened = new URL(value);
+  assert.equal(opened.origin, ORIGIN);
+  assert.equal(opened.pathname, `${WORKER_SCOPE}open`);
+  assert.equal(opened.searchParams.get("to"), target);
+}
+
+function assertInboxOpen(
+  context: { readonly opened: string[] },
+  target = REQUEST_INBOX,
+) {
+  assert.equal(context.opened.length, 1);
+  assertInboxUrl(context.opened[0]!, target);
+}
 
 type Listener = (event: any) => void;
 
@@ -76,17 +94,64 @@ describe("question notification worker", () => {
     assert.equal(context.shown[0][1].data.url, "/-/~inbox?app=pi.coding.app");
   });
 
-  it("opens a same-origin Inbox route", async () => {
+  it("opens an in-scope route to a same-origin Inbox", async () => {
     const context = worker();
     await dispatch(context.listeners.get("notificationclick")!, {
       notification: {
         close: () => {},
-        data: { url: "/-/~inbox/request-1?app=pi.coding.app" },
+        data: { url: REQUEST_INBOX },
       },
     });
-    assert.deepEqual(context.opened, [
-      "https://pi.example.test/-/~inbox/request-1?app=pi.coding.app",
-    ]);
+    assertInboxOpen(context);
+  });
+
+  it("opens the Inbox when navigating an existing window is rejected", async () => {
+    const client = {
+      url: `${ORIGIN}/-/~inbox/old`,
+      navigate: async () => {
+        throw new TypeError("a different worker controls this client");
+      },
+      focus: async () => {
+        assert.fail("a rejected navigation must not be focused");
+      },
+    };
+    const context = worker([client]);
+    await dispatch(context.listeners.get("notificationclick")!, {
+      notification: {
+        close: () => {},
+        data: { url: REQUEST_INBOX },
+      },
+    });
+    assertInboxOpen(context);
+  });
+
+  it("opens the Inbox when a client URL is not absolute", async () => {
+    const client = {
+      url: "",
+      navigate: async () => {
+        throw new TypeError("a different worker controls this client");
+      },
+      focus: async () => {},
+    };
+    const context = worker([client]);
+    await dispatch(context.listeners.get("notificationclick")!, {
+      notification: {
+        close: () => {},
+        data: { url: REQUEST_INBOX },
+      },
+    });
+    assertInboxOpen(context);
+  });
+
+  it("contains a malformed click URL in the event wait", async () => {
+    const context = worker();
+    await dispatch(context.listeners.get("notificationclick")!, {
+      notification: {
+        close: () => {},
+        data: { url: "https://[invalid" },
+      },
+    });
+    assert.deepEqual(context.opened, []);
   });
 
   it("does not open a cross-origin route", async () => {
@@ -120,10 +185,7 @@ describe("question notification worker", () => {
         data: { url: "/-/~inbox/request-1?app=pi.coding.app" },
       },
     });
-    assert.equal(
-      navigated,
-      "https://pi.example.test/-/~inbox/request-1?app=pi.coding.app",
-    );
+    assertInboxUrl(navigated);
     assert.equal(focused, true);
     assert.deepEqual(context.opened, []);
   });

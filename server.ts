@@ -19,9 +19,11 @@ import {
   type Snapshot,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { openTarget } from "./routes.ts";
 import { serveQuestionNotificationStore } from "./store.ts";
 import { serveQuestionNotificationWatchers } from "./watcher.ts";
 import {
+  OPEN_PATH,
   SERVICE_WORKER_SOURCE,
   WORKER_PATH,
   WORKER_SCOPE,
@@ -41,6 +43,16 @@ export default defineFacet((host, self) => {
   const bytes = new TextEncoder().encode(SERVICE_WORKER_SOURCE);
   self.contribute(Http, {
     routes: {
+      [`GET ${OPEN_PATH}`]: {
+        public: true,
+        handler: async (request) => {
+          const target = openTarget(request.origin, request.query.get("to"));
+          if (target === undefined) {
+            return { kind: "error", status: 400 };
+          }
+          return { kind: "redirect", to: target };
+        },
+      },
       [`GET ${WORKER_PATH}`]: {
         public: true,
         handler: async () => ({
