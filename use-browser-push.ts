@@ -40,14 +40,6 @@ export function useBrowserPush() {
     let active = true;
     void Promise.resolve()
       .then(ensureRegistration)
-      .then(async (registered) => {
-        try {
-          await registered.update();
-        } catch {
-          // Keep the existing subscription usable when the update check fails.
-        }
-        return registered;
-      })
       .then((registered) => registered.pushManager.getSubscription())
       .then((existing) => {
         if (active) {

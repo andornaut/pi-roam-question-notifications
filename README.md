@@ -11,7 +11,6 @@ Pi Roam plugin that sends standard Web Push alerts when a question is waiting in
 - Follows the signed-in person's public `RequestInbox` revision and actionable pages. It does not read Pi Roam's private request tables.
 - Generates a VAPID key pair for each person and sends through the browser's standard push service with `web-push`.
 - Uses a dedicated service worker at `/x/andornaut.question-notifications/sw.js`, leaving Pi Roam's offline worker unchanged.
-- Opens the relevant Coding Inbox request when a notification is selected.
 - Encrypts push endpoints, browser keys, and VAPID private keys with Pi Roam's `pi.secrets` vault.
 
 ## Requirements
@@ -40,7 +39,7 @@ Open **Global settings**, then **You > Your preferences > Question notifications
 
 Each person has an independent VAPID key pair and subscription list. **Disable on this device** removes that browser's subscription. **Remove setup** also removes the person's contact, VAPID key, and remaining subscriptions.
 
-Pi Roam can remain LAN-only. Push delivery uses outbound connections to the browser vendor's push service. Selecting a notification opens the Inbox only when the browser can reach Pi Roam, such as on the LAN or through a VPN.
+Pi Roam can remain LAN-only. Push delivery uses outbound connections to the browser vendor's push service.
 
 ## Usage
 

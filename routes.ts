@@ -9,23 +9,3 @@ export function inboxPath(request?: RequestId): string {
 }
 
 export const INBOX_PATH = inboxPath();
-
-// A same-origin path for the open redirect, or undefined for an invalid target.
-export function openTarget(
-  origin: string,
-  value: string | null,
-): string | undefined {
-  if (value === null) {
-    return undefined;
-  }
-  try {
-    const base = new URL(origin);
-    const target = new URL(value, base);
-    if (target.origin !== base.origin) {
-      return undefined;
-    }
-    return `${target.pathname}${target.search}${target.hash}`;
-  } catch {
-    return undefined;
-  }
-}

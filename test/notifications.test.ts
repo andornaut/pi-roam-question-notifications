@@ -1,7 +1,7 @@
 import "./os-user.ts";
 
 import assert from "node:assert/strict";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -36,7 +36,6 @@ import {
 } from "../contract.ts";
 import { inboxPath } from "../routes.ts";
 import { subscriptionFromBytes } from "../subscription.ts";
-import { BADGE_ASSET, BADGE_PATH, OPEN_PATH } from "../worker-script.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const KEY = Symbol.for("andornaut.question-notifications.test");
@@ -220,43 +219,6 @@ async function waitForCalls(count: number): Promise<void> {
   }
   assert.ok(mock.calls.length >= count);
 }
-
-it("serves the packaged notification badge as a PNG", async () => {
-  const response = await fetch(`http://127.0.0.1:${server.port}${BADGE_PATH}`);
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "image/png");
-  const expected = await readFile(join(ROOT, BADGE_ASSET));
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()), expected);
-});
-
-it("redirects a notification open to the same-origin Inbox", async () => {
-  const target = inboxPath("request 1" as RequestId);
-  const response = await fetch(
-    `http://127.0.0.1:${server.port}${OPEN_PATH}?to=${encodeURIComponent(target)}`,
-    { redirect: "manual" },
-  );
-  assert.equal(response.status, 302);
-  assert.equal(response.headers.get("location"), target);
-});
-
-it("rejects invalid notification open targets", async () => {
-  const targets = [
-    null,
-    "https://outside.example.test/",
-    "//outside.example.test/",
-    "https://[invalid",
-  ];
-  await Promise.all(
-    targets.map(async (target) => {
-      const query = target === null ? "" : `?to=${encodeURIComponent(target)}`;
-      const response = await fetch(
-        `http://127.0.0.1:${server.port}${OPEN_PATH}${query}`,
-        { redirect: "manual" },
-      );
-      assert.equal(response.status, 400, target ?? "missing target");
-    }),
-  );
-});
 
 it("stores only opaque metadata and deduplicates a subscription", async () => {
   assert.equal(

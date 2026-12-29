@@ -1,7 +1,4 @@
 // Server wiring for per-person settings, encrypted storage, Inbox watchers and the Push API worker.
-import { readFile } from "node:fs/promises";
-
-import { pluginFile } from "@earendil-works/chord/plugins";
 import {
   allow,
   constant,
@@ -22,13 +19,9 @@ import {
   type Snapshot,
 } from "./contract.ts";
 import { messages } from "./messages.ts";
-import { openTarget } from "./routes.ts";
 import { serveQuestionNotificationStore } from "./store.ts";
 import { serveQuestionNotificationWatchers } from "./watcher.ts";
 import {
-  BADGE_ASSET,
-  BADGE_PATH,
-  OPEN_PATH,
   SERVICE_WORKER_SOURCE,
   WORKER_PATH,
   WORKER_SCOPE,
@@ -48,29 +41,6 @@ export default defineFacet((host, self) => {
   const bytes = new TextEncoder().encode(SERVICE_WORKER_SOURCE);
   self.contribute(Http, {
     routes: {
-      [`GET ${BADGE_PATH}`]: {
-        public: true,
-        handler: async () => {
-          const bytes = await readFile(pluginFile(BADGE_ASSET));
-          return {
-            kind: "bytes",
-            mime: "image/png",
-            size: bytes.length,
-            read: async (offset, length) =>
-              bytes.subarray(offset, offset + length),
-          };
-        },
-      },
-      [`GET ${OPEN_PATH}`]: {
-        public: true,
-        handler: async (request) => {
-          const target = openTarget(request.origin, request.query.get("to"));
-          if (target === undefined) {
-            return { kind: "error", status: 400 };
-          }
-          return { kind: "redirect", to: target };
-        },
-      },
       [`GET ${WORKER_PATH}`]: {
         public: true,
         handler: async () => ({
