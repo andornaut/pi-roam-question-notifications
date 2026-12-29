@@ -27,7 +27,19 @@ import { useBrowserPush } from "./use-browser-push.ts";
 const READ = ["contact", "enabled", "publicKey"] as const;
 type SettingsHeld = Held<typeof QuestionNotifications, typeof READ>;
 
+export function QuestionNotificationsPreferencesSection() {
+  return <QuestionNotificationsPanel showTitle={false} />;
+}
+
 export function QuestionNotificationsAppView() {
+  return <QuestionNotificationsPanel showTitle />;
+}
+
+function QuestionNotificationsPanel({
+  showTitle,
+}: {
+  readonly showTitle: boolean;
+}) {
   const hold = useHeld(QuestionNotifications, {}, READ);
   if (hold.kind === "failed") {
     return <ErrorLine text={hold.error} />;
@@ -35,10 +47,16 @@ export function QuestionNotificationsAppView() {
   if (hold.kind !== "ready") {
     return null;
   }
-  return <Settings held={hold.held} />;
+  return <Settings held={hold.held} showTitle={showTitle} />;
 }
 
-function Settings({ held }: { readonly held: SettingsHeld }) {
+function Settings({
+  held,
+  showTitle,
+}: {
+  readonly held: SettingsHeld;
+  readonly showTitle: boolean;
+}) {
   const action = useAction(held);
   const browser = useBrowserPush();
   return (
@@ -47,6 +65,7 @@ function Settings({ held }: { readonly held: SettingsHeld }) {
       held={held}
       action={action}
       browser={browser}
+      showTitle={showTitle}
     />
   );
 }
@@ -55,10 +74,12 @@ function SettingsForm({
   action,
   browser,
   held,
+  showTitle,
 }: {
   readonly held: SettingsHeld;
   readonly action: Action;
   readonly browser: ReturnType<typeof useBrowserPush>;
+  readonly showTitle: boolean;
 }) {
   const { t } = useMessages(messages);
   const [draft, setDraft] = useState(held.data.contact ?? "");
@@ -153,9 +174,11 @@ function SettingsForm({
   return (
     <Container>
       <Stack gap="large" data-question-notifications="">
-        <Heading level={2} size={4}>
-          {t("title")}
-        </Heading>
+        {showTitle ? (
+          <Heading level={2} size={4}>
+            {t("title")}
+          </Heading>
+        ) : null}
         <RowNote>{t("intro")}</RowNote>
         <RowNote data-notification-status="">{status}</RowNote>
         <Field.Root>

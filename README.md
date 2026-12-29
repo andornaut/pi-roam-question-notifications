@@ -7,7 +7,7 @@ Pi Roam plugin that sends standard Web Push alerts when a question is waiting in
 
 ## Features
 
-- Adds a **Question notifications** app and Home tile for per-person, per-browser opt-in.
+- Adds a **Question notifications** app, Home tile, and personal settings section for per-person, per-browser opt-in.
 - Follows the signed-in person's public `RequestInbox` revision and actionable pages. It does not read Pi Roam's private request tables.
 - Generates a VAPID key pair for each person and sends through the browser's standard push service with `web-push`.
 - Uses a dedicated service worker at `/x/andornaut.question-notifications/sw.js`, leaving Pi Roam's offline worker unchanged.
@@ -16,7 +16,7 @@ Pi Roam plugin that sends standard Web Push alerts when a question is waiting in
 
 ## Requirements
 
-- Pi Roam `^1.12.0` with the `pi.secrets` and `pi.coding` plugins.
+- Pi Roam `^1.12.0` with the `pi.secrets`, `pi.coding`, and `pi.preferences` plugins.
 - Node.js `26.15.1` or later for development.
 - A current browser with service-worker, Push API, and notification support.
 - HTTPS with a certificate the browser trusts for initial setup and Inbox access.
@@ -36,7 +36,7 @@ This is a Pi Roam plugin. `pi install` does not load it into the `pi` CLI.
 
 ## Configuration
 
-Open **Question notifications** from Home and enter a contact email. The plugin uses `mailto:<address>` as the VAPID subject shared with the push service. Select **Enable on this device**, allow notification permission, and the browser creates a push subscription.
+Open **Global settings**, then **You > Your preferences > Question notifications**. The **Question notifications** Home tile opens the same panel. Enter a contact email. The plugin uses `mailto:<address>` as the VAPID subject shared with the push service. Select **Enable on this device**, allow notification permission, and the browser creates a push subscription.
 
 Each person has an independent VAPID key pair and subscription list. **Disable on this device** removes that browser's subscription. **Remove setup** also removes the person's contact, VAPID key, and remaining subscriptions.
 

@@ -4,5 +4,5 @@
   "version": "0.1.0",
   "title": "Question notifications",
   "description": "Pi Roam plugin that sends standard Web Push alerts when a question is waiting in your Inbox.",
-  "requires": ["pi.secrets", "pi.coding"]
+  "requires": ["pi.secrets", "pi.coding", "pi.preferences"]
 }

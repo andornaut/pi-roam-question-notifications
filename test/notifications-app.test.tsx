@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 
-import type { RequestId } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT, type RequestId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { homePath } from "@earendil-works/pi-roam/v1/web";
+import { PreferenceSections } from "@earendil-works/pi-roam/v1/web/preferences";
 import { waitFor } from "@testing-library/dom";
 
-import { QuestionNotificationsAppView } from "../notifications-app.tsx";
+import {
+  QuestionNotificationsAppView,
+  QuestionNotificationsPreferencesSection,
+} from "../notifications-app.tsx";
 import { inboxPath } from "../routes.ts";
 import { WORKER_PATH, WORKER_SCOPE } from "../worker-script.ts";
 
@@ -103,10 +107,32 @@ it("builds the complete Coding Inbox address", () => {
   assert.equal(inboxPath(), homePath(["~inbox"], CodingApp));
 });
 
+it("registers the same panel in personal settings", async () => {
+  const page = await componentPage({ as: "owner" });
+  const { value: sections } = await page.host.registry(
+    PreferenceSections,
+    BACKGROUND_CONTEXT,
+  );
+  const section = sections.find(
+    ({ name }) => name === "question-notifications",
+  );
+  assert.ok(section);
+  assert.equal(section.component, QuestionNotificationsPreferencesSection);
+
+  mockBrowser("denied");
+  page.render(<QuestionNotificationsPreferencesSection />);
+  await page.screen.findByLabelText("Contact email");
+  assert.equal(
+    page.screen.queryByRole("heading", { name: "Question notifications" }),
+    null,
+  );
+});
+
 it("enables and disables this browser through the real server contract", async () => {
   const page = await componentPage({ as: "owner" });
   const browser = mockBrowser("granted");
   page.render(<QuestionNotificationsAppView />);
+  await page.screen.findByRole("heading", { name: "Question notifications" });
   const input = await page.screen.findByLabelText("Contact email");
   await page.user.type(input, "owner@example.test");
   await page.user.click(
