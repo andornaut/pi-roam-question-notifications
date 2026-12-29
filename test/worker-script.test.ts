@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 
-import { SERVICE_WORKER_SOURCE } from "../worker-script.ts";
+import {
+  SERVICE_WORKER_SOURCE,
+  workerRegistrationPath,
+} from "../worker-script.ts";
 
 const REQUEST_INBOX = "/-/~inbox/request-1?app=pi.coding.app";
 const ORIGIN = "https://pi.example";
@@ -68,6 +71,13 @@ function clickEvent(data?: any) {
 }
 
 describe("question notification worker", () => {
+  it("changes the registration URL only when the script changes", async () => {
+    const path = await workerRegistrationPath(SERVICE_WORKER_SOURCE);
+    assert.equal(await workerRegistrationPath(SERVICE_WORKER_SOURCE), path);
+    const changed = `${SERVICE_WORKER_SOURCE}\n`;
+    assert.notEqual(await workerRegistrationPath(changed), path);
+  });
+
   it("shows the encrypted payload as a notification", async () => {
     const context = worker();
     const push = context.listeners.get("push")!;

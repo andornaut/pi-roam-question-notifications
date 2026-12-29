@@ -38,6 +38,8 @@ This is a Pi Roam plugin. `pi install` does not load it into the `pi` CLI.
 
 Open **Global settings**, then **You > Your preferences > Question notifications**. The **Question notifications** Home tile opens the same panel. Enter a contact email. The plugin uses `mailto:<address>` as the VAPID subject shared with the push service. Select **Enable on this device**, allow notification permission, and the browser creates a push subscription.
 
+After updating the plugin, reopen **Question notifications** in Pi Roam preferences on each subscribed browser to pick up service worker changes without resubscribing.
+
 Each person has an independent VAPID key pair and subscription list. **Disable on this device** removes that browser's subscription. **Remove setup** also removes the person's contact, VAPID key, and remaining subscriptions.
 
 Pi Roam can remain LAN-only. Push delivery uses outbound connections to the browser vendor's push service.

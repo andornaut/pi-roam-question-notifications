@@ -1,7 +1,11 @@
 // Service-worker registration and existing browser subscription state.
 import { useCallback, useEffect, useState } from "react";
 
-import { WORKER_PATH, WORKER_SCOPE } from "./worker-script.ts";
+import {
+  SERVICE_WORKER_SOURCE,
+  WORKER_SCOPE,
+  workerRegistrationPath,
+} from "./worker-script.ts";
 
 export type BrowserSupport = "loading" | "ready" | "insecure" | "unsupported";
 
@@ -27,7 +31,8 @@ export function useBrowserPush() {
       setSupport("unsupported");
       throw new Error("This browser does not support Web Push");
     }
-    const registered = await navigator.serviceWorker.register(WORKER_PATH, {
+    const path = await workerRegistrationPath(SERVICE_WORKER_SOURCE);
+    const registered = await navigator.serviceWorker.register(path, {
       scope: WORKER_SCOPE,
     });
     setRegistration(registered);

@@ -13,7 +13,11 @@ import {
   QuestionNotificationsPreferencesSection,
 } from "../notifications-app.tsx";
 import { inboxPath } from "../routes.ts";
-import { WORKER_PATH, WORKER_SCOPE } from "../worker-script.ts";
+import {
+  SERVICE_WORKER_SOURCE,
+  WORKER_PATH,
+  WORKER_SCOPE,
+} from "../worker-script.ts";
 
 const ENDPOINT = "https://push.example.test/browser";
 
@@ -87,6 +91,17 @@ function mockBrowser(
   return mock;
 }
 
+async function assertWorkerRegistration(browser: BrowserMock) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(SERVICE_WORKER_SOURCE),
+  );
+  assert.deepEqual(browser.registerCall, {
+    path: `${WORKER_PATH}?v=${Buffer.from(digest).toString("hex")}`,
+    scope: WORKER_SCOPE,
+  });
+}
+
 function publicKey(): string {
   const bytes = new Uint8Array(65);
   bytes[0] = 4;
@@ -154,10 +169,7 @@ it("enables and disables this browser through the real server contract", async (
   );
   await page.screen.findByText("Notifications are enabled on this device.");
 
-  assert.deepEqual(browser.registerCall, {
-    path: WORKER_PATH,
-    scope: WORKER_SCOPE,
-  });
+  await assertWorkerRegistration(browser);
   assert.ok(browser.subscribeOptions);
   assert.equal(browser.subscribeOptions.userVisibleOnly, true);
   const key = applicationServerKey(browser.subscribeOptions);
@@ -178,15 +190,16 @@ it("enables and disables this browser through the real server contract", async (
   assert.equal(page.calls.log.at(-1)?.method, "unsubscribe");
 });
 
-it("loads an existing browser subscription", async () => {
+it("registers the current worker in preferences without replacing the subscription", async () => {
   const page = await componentPage({ as: "owner" });
   const browser = mockBrowser("granted", { existingSubscription: true });
-  page.render(<QuestionNotificationsAppView />);
-  await page.screen.findByRole("heading", { name: "Question notifications" });
+  page.render(<QuestionNotificationsPreferencesSection />);
   await page.screen.findByRole("button", { name: "Remove setup" });
   await waitFor(() => {
     assert.ok(browser.getSubscriptionCalls > 0);
   });
+  await assertWorkerRegistration(browser);
+  assert.equal(browser.subscribeOptions, undefined);
   assert.equal(browser.unsubscribeCalls, 0);
   assert.ok(await page.screen.findByLabelText("Contact email"));
 });

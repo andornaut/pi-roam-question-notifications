@@ -5,6 +5,15 @@ import { INBOX_PATH } from "./routes.ts";
 export const WORKER_PATH = questionNotificationsPlugin.route("sw.js");
 export const WORKER_SCOPE = questionNotificationsPlugin.route("");
 
+export async function workerRegistrationPath(source: string): Promise<string> {
+  const bytes = new TextEncoder().encode(source);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const version = Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return `${WORKER_PATH}?v=${version}`;
+}
+
 export const SERVICE_WORKER_SOURCE = `const INBOX_URL = ${JSON.stringify(INBOX_PATH)};
 
 self.addEventListener("push", (event) => {
