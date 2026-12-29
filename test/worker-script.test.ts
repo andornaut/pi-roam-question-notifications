@@ -5,13 +5,27 @@ import { runInNewContext } from "node:vm";
 import { SERVICE_WORKER_SOURCE } from "../worker-script.ts";
 
 const REQUEST_INBOX = "/-/~inbox/request-1?app=pi.coding.app";
+const ORIGIN = "https://pi.example";
+const REQUEST_INBOX_URL = `${ORIGIN}${REQUEST_INBOX}`;
+const GENERIC_INBOX_URL = `${ORIGIN}/-/~inbox?app=pi.coding.app`;
 
 type Listener = (event: any) => void;
 
 function worker() {
   const listeners = new Map<string, Listener>();
   const shown: any[] = [];
+  const opened: string[] = [];
+  let resolveOpen: (() => void) | undefined;
   const self = {
+    location: { origin: ORIGIN },
+    clients: {
+      openWindow: (url: string) => {
+        opened.push(url);
+        return new Promise<void>((resolve) => {
+          resolveOpen = () => resolve();
+        });
+      },
+    },
     registration: {
       showNotification: async (...args: any[]) => {
         shown.push(args);
@@ -21,17 +35,36 @@ function worker() {
       listeners.set(type, listener);
     },
   };
-  runInNewContext(SERVICE_WORKER_SOURCE, { self });
-  return { listeners, shown };
+  runInNewContext(SERVICE_WORKER_SOURCE, { self, URL });
+  return { listeners, shown, opened, finishOpen: () => resolveOpen?.() };
 }
 
-async function dispatch(listener: Listener, event: any) {
+function dispatchSync(listener: Listener, event: any) {
   const waits: Promise<unknown>[] = [];
   listener({
     ...event,
     waitUntil: (promise: Promise<unknown>) => waits.push(promise),
   });
-  await Promise.all(waits);
+  return waits;
+}
+
+async function dispatch(listener: Listener, event: any) {
+  await Promise.all(dispatchSync(listener, event));
+}
+
+function clickEvent(data?: any) {
+  let closed = false;
+  return {
+    event: {
+      notification: {
+        data,
+        close: () => {
+          closed = true;
+        },
+      },
+    },
+    closed: () => closed,
+  };
 }
 
 describe("question notification worker", () => {
@@ -65,5 +98,66 @@ describe("question notification worker", () => {
     });
     assert.equal(context.shown[0][0], "Pi Roam question");
     assert.equal(context.shown[0][1].data.url, "/-/~inbox?app=pi.coding.app");
+  });
+
+  it("opens the exact absolute request Inbox URL directly", async () => {
+    const context = worker();
+    const click = context.listeners.get("notificationclick")!;
+    const { closed, event } = clickEvent({ url: REQUEST_INBOX });
+    const waits = dispatchSync(click, event);
+    assert.equal(closed(), true);
+    assert.deepEqual(context.opened, [REQUEST_INBOX_URL]);
+    assert.equal(waits.length, 1);
+    context.finishOpen();
+    await Promise.all(waits);
+  });
+
+  it("calls openWindow synchronously before its promise resolves", async () => {
+    const context = worker();
+    const click = context.listeners.get("notificationclick")!;
+    const { event } = clickEvent({ url: REQUEST_INBOX });
+    const waits = dispatchSync(click, event);
+    assert.deepEqual(context.opened, [REQUEST_INBOX_URL]);
+    assert.equal(waits.length, 1);
+    context.finishOpen();
+    await Promise.all(waits);
+  });
+
+  it("uses the generic Inbox for missing or malformed click data", async () => {
+    await Promise.all(
+      [undefined, null, {}, { url: 42 }, "malformed"].map((data) => {
+        const context = worker();
+        const click = context.listeners.get("notificationclick")!;
+        const { closed, event } = clickEvent(data);
+        const waits = dispatchSync(click, event);
+        assert.equal(closed(), true);
+        assert.deepEqual(context.opened, [GENERIC_INBOX_URL]);
+        assert.equal(waits.length, 1);
+        context.finishOpen();
+        return Promise.all(waits);
+      }),
+    );
+  });
+
+  it("does not open an invalid click URL", () => {
+    const context = worker();
+    const click = context.listeners.get("notificationclick")!;
+    const { closed, event } = clickEvent({ url: "https://[" });
+    const waits = dispatchSync(click, event);
+    assert.equal(closed(), true);
+    assert.deepEqual(context.opened, []);
+    assert.equal(waits.length, 0);
+  });
+
+  it("does not open a cross-origin click URL", () => {
+    const context = worker();
+    const click = context.listeners.get("notificationclick")!;
+    const { closed, event } = clickEvent({
+      url: "https://other.example/-/~inbox/request-1?app=pi.coding.app",
+    });
+    const waits = dispatchSync(click, event);
+    assert.equal(closed(), true);
+    assert.deepEqual(context.opened, []);
+    assert.equal(waits.length, 0);
   });
 });

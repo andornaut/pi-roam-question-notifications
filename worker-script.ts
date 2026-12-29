@@ -24,4 +24,20 @@ self.addEventListener("push", (event) => {
     data: { url },
   }));
 });
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  let target;
+  try {
+    const data = event.notification.data;
+    const url = typeof data?.url === "string" ? data.url : INBOX_URL;
+    target = new URL(url, self.location.origin);
+  } catch {
+    return;
+  }
+  if (target.origin !== self.location.origin) {
+    return;
+  }
+  event.waitUntil(self.clients.openWindow(target.href));
+});
 `;
