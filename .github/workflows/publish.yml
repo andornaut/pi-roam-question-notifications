@@ -68,5 +68,5 @@ jobs:
           fi
           git merge-base --is-ancestor HEAD origin/main
       # Dependency and package scripts never run beside the publishing identity.
-      - name: Publish to npm
-        run: npm publish --access public --ignore-scripts
+      - name: Stage to npm
+        run: npm stage publish --access public --ignore-scripts
