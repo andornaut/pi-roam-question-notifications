@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { runInNewContext } from "node:vm";
 
 import {
+  PI_ROAM_BADGE,
   SERVICE_WORKER_SOURCE,
   TRANSPARENT_ICON,
   WORKER_PATH,
@@ -104,7 +105,8 @@ describe("question notification worker", () => {
     assert.equal(options.tag, "request-1");
     assert.equal(options.icon, TRANSPARENT_ICON);
     assert.match(options.icon, /^data:image\/png;base64,/);
-    assert.equal(options.badge, undefined);
+    assert.equal(options.badge, PI_ROAM_BADGE);
+    assert.match(options.badge, /^data:image\/png;base64,/);
     assert.equal(options.image, undefined);
   });
 

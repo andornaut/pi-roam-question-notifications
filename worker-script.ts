@@ -9,6 +9,16 @@ export const WORKER_SCOPE = questionNotificationsPlugin.route("");
 export const TRANSPARENT_ICON =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=";
 
+// Monochrome Pi Roam mark with transparency for Android's status-bar badge.
+export const PI_ROAM_BADGE = [
+  "data:image/png;base64,",
+  "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAAw0lEQVR42u3RsREAMAwCMfZf",
+  "2tkgqVLg00/AoYyu5XcuBgBAAAAIAAABACAAAAQAgAAAEAAAAAAAAAAAAAAAAAAUAtgPAID9",
+  "AADYDwCA/QAA2A8AgP0AANgPAID9AAAAAAAAAAAAAAAAAABgHwDgx34AAAAAAAAAAAAAAAAA",
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoBUh4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "AAAAAAAAAAAAAAAAAIUAB40Zqzjp5DKXAAAAAElFTkSuQmCC",
+].join("");
+
 export async function workerRegistrationPath(source: string): Promise<string> {
   const bytes = new TextEncoder().encode(source);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -34,6 +44,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: ${JSON.stringify(TRANSPARENT_ICON)},
+    badge: ${JSON.stringify(PI_ROAM_BADGE)},
     tag,
     data: { url },
   }));

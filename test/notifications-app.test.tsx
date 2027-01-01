@@ -14,6 +14,7 @@ import {
 } from "../notifications-app.tsx";
 import { inboxPath } from "../routes.ts";
 import {
+  PI_ROAM_BADGE,
   SERVICE_WORKER_SOURCE,
   TRANSPARENT_ICON,
   WORKER_SCOPE,
@@ -142,6 +143,30 @@ it("decodes the notification icon as one transparent pixel", async () => {
   const context = document.createElement("canvas").getContext("2d")!;
   context.drawImage(icon, 0, 0);
   assert.equal(context.getImageData(0, 0, 1, 1).data[3], 0);
+});
+
+it("decodes the Pi Roam badge as a transparent monochrome logo", async () => {
+  const badge = new Image();
+  badge.src = PI_ROAM_BADGE;
+  await badge.decode();
+  assert.equal(badge.naturalWidth, 96);
+  assert.equal(badge.naturalHeight, 96);
+  const canvas = document.createElement("canvas");
+  canvas.width = 96;
+  canvas.height = 96;
+  const context = canvas.getContext("2d")!;
+  context.drawImage(badge, 0, 0);
+  const logo = ["###.", "#.#.", "##.#", "#..#"] as const;
+  for (let y = 0; y < logo.length; y += 1) {
+    for (let x = 0; x < logo[y]!.length; x += 1) {
+      const pixel = context.getImageData(x * 24 + 12, y * 24 + 12, 1, 1).data;
+      const opaque = logo[y]![x] === "#";
+      assert.equal(pixel[3], opaque ? 255 : 0);
+      if (opaque) {
+        assert.deepEqual([...pixel], [255, 255, 255, 255]);
+      }
+    }
+  }
 });
 
 it("registers the same panel in personal settings", async () => {
